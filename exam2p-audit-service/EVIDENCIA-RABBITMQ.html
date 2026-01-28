@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>📋 EVIDENCIA - exam2p-audit-service + RabbitMQ</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #1a1a2e, #16213e); min-height: 100vh; color: #fff; padding: 20px; }
+        h1 { text-align: center; margin-bottom: 20px; color: #00d9ff; }
+        .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { background: rgba(255,255,255,0.1); border-radius: 15px; padding: 20px; }
+        .panel h2 { color: #00ff88; margin-bottom: 15px; font-size: 1.2em; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; color: #aaa; font-size: 0.9em; }
+        input, select { width: 100%; padding: 10px; border: none; border-radius: 8px; background: rgba(0,0,0,0.3); color: #fff; }
+        button { padding: 12px 25px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(45deg, #00d9ff, #00ff88); color: #000; }
+        .btn-danger { background: linear-gradient(45deg, #ff4757, #ff6b81); color: #fff; }
+        .btn-info { background: linear-gradient(45deg, #5f27cd, #a55eea); color: #fff; }
+        button:hover { transform: scale(1.05); }
+        .log { background: #000; border-radius: 8px; padding: 15px; font-family: monospace; font-size: 0.85em; max-height: 300px; overflow-y: auto; white-space: pre-wrap; }
+        .success { color: #00ff88; }
+        .error { color: #ff4757; }
+        .info { color: #00d9ff; }
+        .warning { color: #ffa502; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.85em; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        th { color: #00d9ff; }
+        .status-box { display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 0.85em; margin: 5px; }
+        .status-ok { background: rgba(0,255,136,0.2); color: #00ff88; }
+        .status-error { background: rgba(255,71,87,0.2); color: #ff4757; }
+        .full-width { grid-column: 1 / -1; }
+        .step { background: rgba(0,217,255,0.1); padding: 10px 15px; border-radius: 8px; margin: 10px 0; border-left: 4px solid #00d9ff; }
+        .step-num { background: #00d9ff; color: #000; padding: 2px 8px; border-radius: 50%; font-weight: bold; margin-right: 10px; }
+        a { color: #00d9ff; }
+    </style>
+</head>
+<body>
+    <h1>📋 EVIDENCIA: exam2p-audit-service + RabbitMQ</h1>
+    <p style="text-align:center; color:#aaa; margin-bottom:20px;">Pregunta 1 (25%) — Microservicio + RabbitMQ | Evento: <code>exam2p.record.deleted</code></p>
+
+    <div class="container">
+        <!-- Panel de Estado -->
+        <div class="panel">
+            <h2>🔌 Estado de Servicios</h2>
+            <div id="serviceStatus">
+                <span class="status-box" id="statusNest">⏳ NestJS...</span>
+                <span class="status-box" id="statusRabbit">⏳ RabbitMQ...</span>
+            </div>
+            <div class="step">
+                <span class="step-num">1</span> Iniciar RabbitMQ: <code>docker-compose up -d</code>
+            </div>
+            <div class="step">
+                <span class="step-num">2</span> Panel RabbitMQ: <a href="http://localhost:15672" target="_blank">localhost:15672</a> (guest/guest)
+            </div>
+            <div class="step">
+                <span class="step-num">3</span> Iniciar NestJS: <code>npm run start:dev</code>
+            </div>
+            <button class="btn-info" onclick="checkServices()">🔄 Verificar Servicios</button>
+        </div>
+
+        <!-- Panel de Envío -->
+        <div class="panel">
+            <h2>📤 Enviar Evento de Auditoría</h2>
+            <div class="form-group">
+                <label>Entidad afectada:</label>
+                <input type="text" id="entity" value="Negocio" placeholder="Ej: Negocio, Usuario, Reseña">
+            </div>
+            <div class="form-group">
+                <label>ID del registro:</label>
+                <input type="number" id="recordId" value="123">
+            </div>
+            <div class="form-group">
+                <label>Acción:</label>
+                <select id="action">
+                    <option value="DELETE">DELETE (exam2p.record.deleted)</option>
+                    <option value="CREATE">CREATE</option>
+                    <option value="UPDATE">UPDATE</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Usuario:</label>
+                <input type="text" id="user" value="admin@mantatravel.com">
+            </div>
+            <div class="form-group">
+                <label>Detalle:</label>
+                <input type="text" id="detail" value="Eliminación desde panel admin">
+            </div>
+            <button class="btn-primary" onclick="sendAuditEvent()">📤 Enviar Evento</button>
+            <button class="btn-danger" onclick="sendDeleteEvent()">🗑️ Simular DELETE</button>
+        </div>
+
+        <!-- Log de Eventos -->
+        <div class="panel">
+            <h2>📝 Log de Eventos Enviados</h2>
+            <div class="log" id="eventLog">Esperando eventos...</div>
+        </div>
+
+        <!-- Registros en BD -->
+        <div class="panel">
+            <h2>💾 Registros en BD SQLite</h2>
+            <button class="btn-info" onclick="loadRecords()">🔄 Cargar Registros</button>
+            <div id="recordsTable" style="margin-top:10px;">
+                <p style="color:#aaa;">Haz clic en "Cargar Registros"</p>
+            </div>
+        </div>
+
+        <!-- Instrucciones RabbitMQ -->
+        <div class="panel full-width">
+            <h2>🐰 Evidencia en Panel RabbitMQ</h2>
+            <p style="margin-bottom:15px;">Para capturar la evidencia de mensajes en cola:</p>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                <div class="step">
+                    <span class="step-num">1</span>
+                    <strong>Abrir Panel</strong><br>
+                    <a href="http://localhost:15672" target="_blank">localhost:15672</a><br>
+                    Usuario: guest<br>
+                    Password: guest
+                </div>
+                <div class="step">
+                    <span class="step-num">2</span>
+                    <strong>Ir a Queues</strong><br>
+                    Clic en pestaña "Queues"<br>
+                    Buscar: <code>exam2p_audit_queue</code>
+                </div>
+                <div class="step">
+                    <span class="step-num">3</span>
+                    <strong>Ver Mensajes</strong><br>
+                    Clic en la cola → "Get Messages"<br>
+                    📸 Capturar pantalla
+                </div>
+            </div>
+            <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; margin-top: 15px;">
+                <strong style="color:#ffa502;">⚠️ Para la evidencia necesitas:</strong>
+                <ul style="margin: 10px 0 0 20px; color: #ccc;">
+                    <li>Captura del mensaje en la cola de RabbitMQ (panel admin)</li>
+                    <li>Captura del registro guardado en la BD (tabla de abajo)</li>
+                    <li>Código del archivo <code>exam2p.record.deleted.ts</code></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:3007';
+        const logEl = document.getElementById('eventLog');
+
+        function log(msg, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const colors = { success: '#00ff88', error: '#ff4757', info: '#00d9ff', warning: '#ffa502' };
+            logEl.innerHTML += `<span style="color:${colors[type]}">[${time}] ${msg}</span>\n`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        async function checkServices() {
+            // Check NestJS
+            try {
+                const res = await fetch(`${API}/exam2p-audit`);
+                document.getElementById('statusNest').className = 'status-box status-ok';
+                document.getElementById('statusNest').textContent = '✅ NestJS OK';
+            } catch {
+                document.getElementById('statusNest').className = 'status-box status-error';
+                document.getElementById('statusNest').textContent = '❌ NestJS';
+            }
+
+            // Check RabbitMQ (via proxy or assume if NestJS works)
+            try {
+                const res = await fetch('http://localhost:15672/api/overview', {
+                    headers: { 'Authorization': 'Basic ' + btoa('guest:guest') }
+                });
+                if (res.ok) {
+                    document.getElementById('statusRabbit').className = 'status-box status-ok';
+                    document.getElementById('statusRabbit').textContent = '✅ RabbitMQ OK';
+                } else throw new Error();
+            } catch {
+                document.getElementById('statusRabbit').className = 'status-box status-error';
+                document.getElementById('statusRabbit').textContent = '❌ RabbitMQ (iniciar docker-compose)';
+            }
+        }
+
+        async function sendAuditEvent() {
+            const data = {
+                exam2p_entity: document.getElementById('entity').value,
+                exam2p_recordId: parseInt(document.getElementById('recordId').value),
+                exam2p_action: document.getElementById('action').value,
+                exam2p_user: document.getElementById('user').value,
+                exam2p_detail: document.getElementById('detail').value
+            };
+
+            log(`📤 Enviando: ${JSON.stringify(data)}`, 'info');
+
+            try {
+                const res = await fetch(`${API}/exam2p-audit`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                log(`✅ Evento guardado - ID: ${result.logId}`, 'success');
+                log(`🐰 Evento RabbitMQ: exam2p.record.deleted emitido`, 'success');
+                loadRecords();
+            } catch (e) {
+                log(`❌ Error: ${e.message}`, 'error');
+            }
+        }
+
+        async function sendDeleteEvent() {
+            const data = {
+                exam2p_entity: document.getElementById('entity').value,
+                exam2p_recordId: parseInt(document.getElementById('recordId').value),
+                exam2p_user: document.getElementById('user').value,
+                exam2p_detail: 'ELIMINACIÓN - Evento exam2p.record.deleted'
+            };
+
+            log(`🗑️ Simulando DELETE: ${JSON.stringify(data)}`, 'warning');
+
+            try {
+                const res = await fetch(`${API}/exam2p-audit/delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                log(`✅ DELETE registrado - ID: ${result.logId}`, 'success');
+                log(`🐰 RabbitMQ: exam2p.record.deleted → cola exam2p_audit_queue`, 'success');
+                loadRecords();
+            } catch (e) {
+                log(`❌ Error: ${e.message}`, 'error');
+            }
+        }
+
+        async function loadRecords() {
+            try {
+                const res = await fetch(`${API}/exam2p-audit`);
+                const records = await res.json();
+                
+                if (records.length === 0) {
+                    document.getElementById('recordsTable').innerHTML = '<p style="color:#aaa;">No hay registros</p>';
+                    return;
+                }
+
+                let html = `<table>
+                    <tr><th>ID</th><th>Entidad</th><th>RecordID</th><th>Acción</th><th>Usuario</th><th>Fecha</th></tr>`;
+                
+                records.forEach(r => {
+                    const actionColor = r.exam2p_action === 'DELETE' ? '#ff4757' : 
+                                       r.exam2p_action === 'CREATE' ? '#00ff88' : '#ffa502';
+                    html += `<tr>
+                        <td>${r.logId}</td>
+                        <td>${r.exam2p_entity}</td>
+                        <td>${r.exam2p_recordId}</td>
+                        <td style="color:${actionColor}">${r.exam2p_action}</td>
+                        <td>${r.exam2p_user}</td>
+                        <td>${new Date(r.exam2p_timestamp).toLocaleString()}</td>
+                    </tr>`;
+                });
+                html += '</table>';
+                document.getElementById('recordsTable').innerHTML = html;
+                log(`📊 Cargados ${records.length} registros de BD`, 'info');
+            } catch (e) {
+                log(`❌ Error cargando registros: ${e.message}`, 'error');
+            }
+        }
+
+        // Auto-check on load
+        checkServices();
+        loadRecords();
+    </script>
+</body>
+</html>

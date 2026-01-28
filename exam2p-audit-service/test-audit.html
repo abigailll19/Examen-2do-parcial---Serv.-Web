@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>🔍 exam2p-audit-service - PRUEBA</title>
+    <style>
+        body { font-family: Arial; padding: 20px; background: #1a1a2e; color: #fff; }
+        .container { max-width: 900px; margin: auto; }
+        h1 { color: #00d4ff; }
+        .section { background: #16213e; padding: 20px; margin: 10px 0; border-radius: 10px; }
+        button { background: #00d4ff; border: none; padding: 10px 20px; cursor: pointer; margin: 5px; border-radius: 5px; font-weight: bold; }
+        button:hover { background: #00a8cc; }
+        button.delete { background: #ff4757; }
+        pre { background: #0f0f23; padding: 15px; border-radius: 5px; overflow-x: auto; color: #0f0; }
+        .success { color: #2ed573; }
+        .info { color: #ffa502; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+        th { background: #00d4ff; color: #000; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 exam2p-audit-service - EVIDENCIA</h1>
+        
+        <div class="section">
+            <h2>📋 Requisitos del Examen</h2>
+            <ul>
+                <li>✅ Microservicio NestJS independiente con BD SQLite propia</li>
+                <li>✅ Entidad <b>Exam2PAuditLog</b> con todos los atributos</li>
+                <li>✅ Emitir evento <b>exam2p.record.deleted</b></li>
+                <li>✅ Escuchar con @EventPattern y guardar registro</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2>🧪 Probar Endpoints</h2>
+            
+            <h3>1️⃣ Crear registro (CREATE)</h3>
+            <button onclick="crearRegistro('CREATE')">POST - Crear Usuario</button>
+            
+            <h3>2️⃣ Crear registro DELETE (emite a RabbitMQ)</h3>
+            <button class="delete" onclick="crearRegistro('DELETE')">POST - Eliminar (RabbitMQ)</button>
+            
+            <h3>3️⃣ Ver todos los registros</h3>
+            <button onclick="obtenerRegistros()">GET /exam2p-audit</button>
+        </div>
+
+        <div class="section">
+            <h2>📤 Última Respuesta</h2>
+            <pre id="response">Haz clic en un botón para probar...</pre>
+        </div>
+
+        <div class="section">
+            <h2>💾 Registros en BD SQLite</h2>
+            <div id="tabla"></div>
+        </div>
+
+        <div class="section">
+            <h2>📝 Comandos para Terminal (Evidencia)</h2>
+            <pre>
+# 1. Ver registros en BD
+GET http://localhost:3007/exam2p-audit
+
+# 2. Crear registro CREATE
+curl -X POST http://localhost:3007/exam2p-audit -H "Content-Type: application/json" -d "{\"exam2p_entity\":\"Usuario\",\"exam2p_recordId\":1,\"exam2p_action\":\"CREATE\",\"exam2p_user\":\"admin\",\"exam2p_detail\":\"Usuario creado\"}"
+
+# 3. Crear registro DELETE (emite evento RabbitMQ)
+curl -X POST http://localhost:3007/exam2p-audit -H "Content-Type: application/json" -d "{\"exam2p_entity\":\"Servicio\",\"exam2p_recordId\":5,\"exam2p_action\":\"DELETE\",\"exam2p_user\":\"admin\",\"exam2p_detail\":\"Eliminado\"}"
+            </pre>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:3007';
+
+        async function crearRegistro(action) {
+            const data = {
+                exam2p_entity: action === 'DELETE' ? 'Servicio' : 'Usuario',
+                exam2p_recordId: Math.floor(Math.random() * 100),
+                exam2p_action: action,
+                exam2p_user: 'admin',
+                exam2p_detail: action === 'DELETE' ? 'Registro eliminado - EMITE A RABBITMQ' : 'Registro creado'
+            };
+
+            try {
+                const res = await fetch(`${API}/exam2p-audit`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const json = await res.json();
+                document.getElementById('response').textContent = JSON.stringify(json, null, 2);
+                obtenerRegistros();
+            } catch (e) {
+                document.getElementById('response').textContent = 'Error: ' + e.message + '\n\n¿Está corriendo el servicio en puerto 3007?';
+            }
+        }
+
+        async function obtenerRegistros() {
+            try {
+                const res = await fetch(`${API}/exam2p-audit`);
+                const json = await res.json();
+                document.getElementById('response').textContent = JSON.stringify(json, null, 2);
+                
+                let html = '<table><tr><th>logId</th><th>exam2p_entity</th><th>exam2p_recordId</th><th>exam2p_action</th><th>exam2p_user</th><th>exam2p_timestamp</th><th>exam2p_detail</th></tr>';
+                json.data.forEach(r => {
+                    const color = r.exam2p_action === 'DELETE' ? 'style="background:#ff4757"' : '';
+                    html += `<tr ${color}>
+                        <td>${r.logId}</td>
+                        <td>${r.exam2p_entity}</td>
+                        <td>${r.exam2p_recordId}</td>
+                        <td>${r.exam2p_action}</td>
+                        <td>${r.exam2p_user}</td>
+                        <td>${r.exam2p_timestamp}</td>
+                        <td>${r.exam2p_detail}</td>
+                    </tr>`;
+                });
+                html += '</table>';
+                document.getElementById('tabla').innerHTML = html;
+            } catch (e) {
+                document.getElementById('tabla').innerHTML = '<p style="color:red">Error conectando. Inicia el servicio con: node dist/main.js</p>';
+            }
+        }
+
+        // Cargar al inicio
+        obtenerRegistros();
+    </script>
+</body>
+</html>
